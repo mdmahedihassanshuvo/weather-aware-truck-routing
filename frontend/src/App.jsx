@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import TripForm from './components/TripForm';
 import RouteOptions from './components/RouteOptions';
 import RouteMap from './components/RouteMap';
@@ -31,8 +31,12 @@ export function App() {
         origin, destination, departure: new Date(departure).toISOString(), weight, spacing,
       });
       const response = await fetch('/api/plan?' + params);
+      const contentType = response.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        throw new Error('Unable to reach the backend. Check that the Django server is running on port 8000.');
+      }
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error);
+      if (!response.ok) throw new Error(data.error || 'Unable to plan this trip. Please try again.');
       setRoutes(data.routes);
       setRecommended(data.recommended);
       setPlanWeight(+weight);
