@@ -1,0 +1,1 @@
+{"name":"weather-truck-frontend","version":"1.0.0","type":"module","scripts":{"dev":"vite --host","build":"vite build","preview":"vite preview --host"},"dependencies":{"@vitejs/plugin-react":"latest","vite":"latest","react":"latest","react-dom":"latest","leaflet":"latest","react-leaflet":"latest"},"devDependencies":{}}
