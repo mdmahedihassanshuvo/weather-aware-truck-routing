@@ -6,7 +6,7 @@
     "dev": "vite --host",
     "build": "vite build",
     "preview": "vite preview --host",
-    "test": "node --test weather.test.js && vitest run App.test.jsx"
+    "test": "node --test src/utils/weather.test.js && vitest run src/App.test.jsx"
   },
   "dependencies": {
     "@vitejs/plugin-react": "latest",

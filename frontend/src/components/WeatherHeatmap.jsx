@@ -1,6 +1,6 @@
-﻿import { useEffect } from 'react';
+import { useEffect } from 'react';
 import { useMap } from 'react-leaflet';
-import { forecastRisk, interpolateRisk } from './weather';
+import { forecastRisk, interpolateRisk } from '../utils/weather';
 
 const palette = [[44,155,115], [208,161,54], [232,129,62], [217,79,80], [131,59,112]];
 

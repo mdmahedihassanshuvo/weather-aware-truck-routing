@@ -1,4 +1,4 @@
-﻿// @vitest-environment jsdom
+// @vitest-environment jsdom
 import React from 'react';
 import { render, screen, waitFor, fireEvent, cleanup } from '@testing-library/react';
 import { beforeEach, afterEach, expect, test, vi } from 'vitest';
@@ -11,8 +11,8 @@ vi.mock('react-leaflet', () => ({
   Popup: ({ children }) => <div>{children}</div>,
   useMap: () => ({ fitBounds: vi.fn() })
 }));
-vi.mock('./WeatherHeatmap', () => ({ default: () => null }));
-import { App } from './src.jsx';
+vi.mock('./components/WeatherHeatmap', () => ({ default: () => null }));
+import { App } from './App.jsx';
 
 beforeEach(() => { vi.stubGlobal('fetch', vi.fn()); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });

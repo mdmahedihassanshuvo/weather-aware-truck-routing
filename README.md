@@ -37,8 +37,12 @@ assessment/
 │   ├── manage.py
 │   └── requirements.txt
 ├── frontend/
-│   ├── src.jsx                 React application
-│   ├── style.css
+│   ├── src/
+│   │   ├── components/         Trip form, route list, map and heatmap
+│   │   ├── styles/             Application styles
+│   │   ├── utils/              Weather calculations and tests
+│   │   ├── App.jsx             Application state and layout
+│   │   └── main.jsx            React entry point
 │   ├── vite.config.js
 │   └── package.json
 └── README.md
