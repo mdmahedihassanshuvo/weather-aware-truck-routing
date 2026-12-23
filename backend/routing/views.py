@@ -24,7 +24,7 @@ def distance(a, b):
 def classify(wind, rain, snow, weight):
     def level(value, limits):
         return sum(value >= limit for limit in limits)
-    risk = max(level(wind, [25,35,45,55]), level(rain, [.10,.25,.50,1.000001]), level(snow, [.5,1,2,3.000001]))
+    risk = max(level(wind, [25,35,45,55]), level(rain, [.10,.25,.50]) + (rain > 1), level(snow, [.5,1,2]) + (snow > 3))
     if wind >= 45 and weight > 30000:
         risk = 4
     elif wind >= 35 and weight > 40000:
@@ -55,6 +55,18 @@ def plan(request):
             raise ValueError("Choose a departure within the next six days.")
         start, end = geocode(origin), geocode(destination)
         routes = fetch(f"https://router.project-osrm.org/route/v1/driving/{start[0]},{start[1]};{end[0]},{end[1]}", {"alternatives":"3","overview":"full","geometries":"geojson","steps":"false"})["routes"][:3]
+        if len(routes) < 3:
+            dx, dy = end[0] - start[0], end[1] - start[1]
+            for offset in (0.12, -0.12, 0.25, -0.25):
+                waypoint = [(start[0] + end[0]) / 2 - dy * offset, (start[1] + end[1]) / 2 + dx * offset]
+                try:
+                    alternative = fetch(f"https://router.project-osrm.org/route/v1/driving/{start[0]},{start[1]};{waypoint[0]},{waypoint[1]};{end[0]},{end[1]}", {"overview": "full", "geometries": "geojson", "steps": "false"})["routes"][0]
+                    if all(abs(alternative["distance"] - existing["distance"]) > 1609.344 for existing in routes):
+                        routes.append(alternative)
+                except (requests.RequestException, KeyError, IndexError):
+                    continue
+                if len(routes) == 3:
+                    break
         result = []
         for route in routes:
             coords = route["geometry"]["coordinates"]
@@ -99,7 +111,7 @@ def plan(request):
             result.append({"geometry":route["geometry"],"miles":round(miles,1),"seconds":duration,"checkpoints":checkpoints,"severeMiles":round(severe,1),"highMiles":round(high,1),"averageRisk":round(weighted/miles,2) if miles else 0})
         result.sort(key=lambda r:(r["severeMiles"],r["highMiles"],r["averageRisk"],r["seconds"]))
         TripPlan.objects.create(origin=origin, destination=destination, departure=departure, load_weight=weight, checkpoint_interval=spacing, routes=result)
-        return JsonResponse({"routes":result})
+        return JsonResponse({"routes":result, "recommended": next((i for i, route in enumerate(result) if all(point["risk"] < 4 for point in route["checkpoints"])), None)})
     except (ValueError, KeyError, IndexError, requests.RequestException) as exc:
         return JsonResponse({"error":str(exc)}, status=400)
 

@@ -116,7 +116,7 @@ Open the local URL printed by Vite, usually `http://localhost:5173`. Keep both t
 5. Select a checkpoint marker to inspect its estimated arrival and weather conditions.
 6. Move the forecast slider to view conditions at sampled points along the selected route.
 
-The recommended route appears first. The slider shows hours from the current time, while checkpoint markers show the risk at each checkpoint's estimated arrival time.
+The highest-ranked route without a No Travel checkpoint is recommended. If every route has a No Travel checkpoint, no route is recommended. The slider shows hours from the current time, while checkpoint markers show the risk at each checkpoint's estimated arrival time.
 
 ## API
 
@@ -138,9 +138,16 @@ Each checkpoint uses the highest risk calculated from wind speed, hourly rain an
 
 ## Current limitations
 
-- The public OSRM service can return fewer than three route alternatives. It provides car routes and does not account for truck-specific road restrictions.
+- The app requests alternatives from OSRM and tries additional routes through offset waypoints when necessary. OSRM can still return fewer than three distinct routes. It provides car routes and does not account for truck-specific road restrictions.
 - Forecast shading uses circles around sampled checkpoints. It is not a continuous corridor heatmap.
 - Weather availability is limited by the Open-Meteo forecast window. A trip extending beyond available forecast data returns an error.
 - The public third-party services have usage policies and availability limits.
 - Local settings use a development secret fallback and allow all hosts. Configure deployment settings, a secret key, a production server and an `/api` proxy before hosting.
 
+
+## Run backend tests
+
+```powershell
+cd D:\assessment\backend
+python manage.py test routing
+```
