@@ -139,7 +139,7 @@ Each checkpoint uses the highest risk calculated from wind speed, hourly rain an
 ## Current limitations
 
 - The app requests alternatives from OSRM and tries additional routes through offset waypoints when necessary. OSRM can still return fewer than three distinct routes. It provides car routes and does not account for truck-specific road restrictions.
-- Forecast shading uses circles around sampled checkpoints. It is not a continuous corridor heatmap.
+- The continuous heatmap interpolates risk from checkpoint forecasts. It is an estimate between sampled locations, not a separate gridded weather forecast.
 - Weather availability is limited by the Open-Meteo forecast window. A trip extending beyond available forecast data returns an error.
 - The public third-party services have usage policies and availability limits.
 - Local settings use a development secret fallback and allow all hosts. Configure deployment settings, a secret key, a production server and an `/api` proxy before hosting.
@@ -151,3 +151,5 @@ Each checkpoint uses the highest risk calculated from wind speed, hourly rain an
 cd D:\assessment\backend
 python manage.py test routing
 ```
+
+Run the frontend tests from the frontend directory with `npm test`. These cover forecast risk, interpolation, trip submission and API error display. The backend tests mock external services and database writes.
