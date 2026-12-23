@@ -113,7 +113,7 @@ Open the local URL printed by Vite, usually `http://localhost:5173`. Keep both t
 
 ## Using the application
 
-1. Enter the origin and destination.
+1. Enter the origin and destination. Select **Find location** for each and choose the correct full address from the results.
 2. Select a departure date and time within the supported forecast window.
 3. Enter the load weight in pounds and choose a checkpoint interval.
 4. Select **Find routes** and choose a route from the results.
@@ -130,11 +130,15 @@ The highest-ranked route without a No Travel checkpoint is recommended. If every
 | --- | --- |
 | `origin` | Origin location text |
 | `destination` | Destination location text |
+| `origin_lon`, `origin_lat` | Coordinates of the selected origin |
+| `destination_lon`, `destination_lat` | Coordinates of the selected destination |
 | `departure` | ISO 8601 date and time with timezone |
 | `weight` | Positive load weight in pounds |
 | `spacing` | Checkpoint interval in miles: `10`, `25` or `50` |
 
 A successful request returns route geometry, summaries, checkpoints and forecast data. It also creates a `TripPlan` record in PostgreSQL. Invalid input or an upstream service failure returns an error response.
+
+`GET /api/locations?q=...` returns matching location names and coordinates for selection. If coordinates are omitted from a plan request, the backend requires the location text to resolve to a single match.
 
 ## Risk calculation
 

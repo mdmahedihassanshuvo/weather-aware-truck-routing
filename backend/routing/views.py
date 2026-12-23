@@ -9,11 +9,38 @@ def fetch(url, params):
     response.raise_for_status()
     return response.json()
 
+def search_locations(query):
+    results = fetch("https://nominatim.openstreetmap.org/search", {"q": query, "format": "json", "limit": 5})
+    return [{"label": item["display_name"], "coordinates": [float(item["lon"]), float(item["lat"])]} for item in results]
+
+def locations(request):
+    query = request.GET.get("q", "").strip()
+    if len(query) < 3:
+        return JsonResponse({"error": "Enter at least 3 characters."}, status=400)
+    try:
+        return JsonResponse({"locations": search_locations(query)})
+    except (requests.RequestException, KeyError, ValueError, TypeError):
+        return JsonResponse({"error": "Unable to search locations. Please try again."}, status=502)
+
 def geocode(query):
-    results = fetch("https://nominatim.openstreetmap.org/search", {"q": query, "format": "json", "limit": 1})
+    results = search_locations(query)
     if not results:
         raise ValueError("Location not found: " + query)
-    return [float(results[0]["lon"]), float(results[0]["lat"])]
+    if len(results) > 1:
+        raise ValueError("Multiple locations found. Select a specific location.")
+    return results[0]["coordinates"]
+
+def selected_coordinates(request, prefix, label):
+    lon = request.GET.get(prefix + "_lon")
+    lat = request.GET.get(prefix + "_lat")
+    if lon is None and lat is None:
+        return geocode(label)
+    if lon is None or lat is None:
+        raise ValueError("Select a complete location.")
+    lon, lat = float(lon), float(lat)
+    if not math.isfinite(lon) or not math.isfinite(lat) or not (-180 <= lon <= 180 and -90 <= lat <= 90):
+        raise ValueError("Invalid location coordinates.")
+    return [lon, lat]
 
 def distance(a, b):
     lat1, lat2 = map(math.radians, (a[1], b[1]))
@@ -53,8 +80,19 @@ def plan(request):
             raise ValueError("Enter locations, a positive load weight, and a valid checkpoint interval.")
         if departure < datetime.now(timezone.utc)-timedelta(hours=1) or departure > datetime.now(timezone.utc)+timedelta(days=6):
             raise ValueError("Choose a departure within the next six days.")
-        start, end = geocode(origin), geocode(destination)
-        routes = fetch(f"https://router.project-osrm.org/route/v1/driving/{start[0]},{start[1]};{end[0]},{end[1]}", {"alternatives":"3","overview":"full","geometries":"geojson","steps":"false"})["routes"][:3]
+        start = selected_coordinates(request, "origin", origin)
+        end = selected_coordinates(request, "destination", destination)
+        try:
+            route_data = fetch(f"https://router.project-osrm.org/route/v1/driving/{start[0]},{start[1]};{end[0]},{end[1]}", {"alternatives":"3","overview":"full","geometries":"geojson","steps":"false"})
+        except requests.HTTPError as exc:
+            try:
+                code = exc.response.json().get("code") if exc.response is not None else None
+            except (ValueError, AttributeError):
+                code = None
+            if code in ("NoRoute", "NoSegment"):
+                raise ValueError("No routes found between the selected locations.") from exc
+            raise
+        routes = route_data.get("routes", [])[:3]
         if len(routes) < 3:
             dx, dy = end[0] - start[0], end[1] - start[1]
             for offset in (0.12, -0.12, 0.25, -0.25):
@@ -67,6 +105,8 @@ def plan(request):
                     continue
                 if len(routes) == 3:
                     break
+        if not routes:
+            raise ValueError("No routes found between the selected locations.")
         result = []
         for route in routes:
             coords = route["geometry"]["coordinates"]
@@ -89,6 +129,8 @@ def plan(request):
                 fraction = (wanted-lengths[j-1])/(lengths[j]-lengths[j-1]) if lengths[j] != lengths[j-1] else 0
                 points.append([coords[j-1][k]+fraction*(coords[j][k]-coords[j-1][k]) for k in (0,1)])
             forecasts = weather(points)
+            if not isinstance(forecasts, list) or len(forecasts) != len(points):
+                raise ValueError("Weather data is incomplete for this route.")
             checkpoints = []
             severe = high = weighted = 0
             for i, (point, forecast) in enumerate(zip(points, forecasts)):
@@ -99,9 +141,12 @@ def plan(request):
                     raise ValueError("The trip extends beyond the available weather forecast.")
                 idx = hours.index(hour)
                 hourly = forecast["hourly"]
+                if any(not isinstance(hourly.get(key), list) or len(hourly[key]) != len(hours) for key in ("wind_speed_10m", "rain", "snowfall")):
+                    raise ValueError("Weather data is incomplete for this route.")
+                for key in ("wind_speed_10m", "rain", "snowfall"):
+                    if any(not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0 for value in hourly[key]):
+                        raise ValueError("Weather data is incomplete for this route.")
                 wind, rain, snow = (hourly[key][idx] for key in ("wind_speed_10m","rain","snowfall"))
-                if None in (wind,rain,snow):
-                    raise ValueError("Weather data is unavailable for a checkpoint.")
                 risk = classify(wind,rain,snow,weight)
                 segment = targets[i+1]-targets[i] if i+1<len(targets) else 0
                 severe += segment if risk >= 3 else 0
@@ -112,6 +157,6 @@ def plan(request):
         result.sort(key=lambda r:(r["severeMiles"],r["highMiles"],r["averageRisk"],r["seconds"]))
         TripPlan.objects.create(origin=origin, destination=destination, departure=departure, load_weight=weight, checkpoint_interval=spacing, routes=result)
         return JsonResponse({"routes":result, "recommended": next((i for i, route in enumerate(result) if all(point["risk"] < 4 for point in route["checkpoints"])), None)})
-    except (ValueError, KeyError, IndexError, requests.RequestException) as exc:
+    except (ValueError, KeyError, IndexError, TypeError, requests.RequestException) as exc:
         return JsonResponse({"error":str(exc)}, status=400)
 

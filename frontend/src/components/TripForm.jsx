@@ -1,11 +1,14 @@
-﻿export default function TripForm({
+import LocationField from './LocationField';
+
+export default function TripForm({
   origin, setOrigin, destination, setDestination, departure, setDeparture,
   weight, setWeight, spacing, setSpacing, onSubmit, loading, error,
+  originLocation, setOriginLocation, destinationLocation, setDestinationLocation,
 }) {
   return (
     <form onSubmit={onSubmit}>
-      <label>Origin<input value={origin} onChange={event => setOrigin(event.target.value)} required /></label>
-      <label>Destination<input value={destination} onChange={event => setDestination(event.target.value)} required /></label>
+      <LocationField label="Origin" value={origin} onChange={setOrigin} selected={originLocation} onSelect={setOriginLocation} />
+      <LocationField label="Destination" value={destination} onChange={setDestination} selected={destinationLocation} onSelect={setDestinationLocation} />
       <div className="grid">
         <label>Departure<input type="datetime-local" value={departure} onChange={event => setDeparture(event.target.value)} required /></label>
         <label>Load weight (lb)<input type="number" min="1" value={weight} onChange={event => setWeight(event.target.value)} required /></label>

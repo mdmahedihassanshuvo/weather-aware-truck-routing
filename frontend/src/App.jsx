@@ -11,6 +11,8 @@ function initialDeparture() {
 export function App() {
   const [origin, setOrigin] = useState('Chicago, IL');
   const [destination, setDestination] = useState('Indianapolis, IN');
+  const [originLocation, setOriginLocation] = useState(null);
+  const [destinationLocation, setDestinationLocation] = useState(null);
   const [departure, setDeparture] = useState(initialDeparture);
   const [weight, setWeight] = useState('35000');
   const [spacing, setSpacing] = useState('25');
@@ -25,10 +27,18 @@ export function App() {
   async function submit(event) {
     event.preventDefault();
     setError('');
+    setRoutes([]);
+    setRecommended(null);
+    if (!originLocation || !destinationLocation) {
+      setError('Search for and select both origin and destination.');
+      return;
+    }
     setLoading(true);
     try {
       const params = new URLSearchParams({
         origin, destination, departure: new Date(departure).toISOString(), weight, spacing,
+        origin_lon: originLocation.coordinates[0], origin_lat: originLocation.coordinates[1],
+        destination_lon: destinationLocation.coordinates[0], destination_lat: destinationLocation.coordinates[1],
       });
       const response = await fetch('/api/plan?' + params);
       const contentType = response.headers.get('content-type') || '';
@@ -37,6 +47,7 @@ export function App() {
       }
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Unable to plan this trip. Please try again.');
+      if (!Array.isArray(data.routes) || data.routes.length === 0) throw new Error('No routes found between the selected locations.');
       setRoutes(data.routes);
       setRecommended(data.recommended);
       setPlanWeight(+weight);
@@ -70,6 +81,8 @@ export function App() {
             departure={departure} setDeparture={setDeparture}
             weight={weight} setWeight={setWeight}
             spacing={spacing} setSpacing={setSpacing}
+            originLocation={originLocation} setOriginLocation={setOriginLocation}
+            destinationLocation={destinationLocation} setDestinationLocation={setDestinationLocation}
             onSubmit={submit} loading={loading} error={error}
           />
           <RouteOptions routes={routes} selected={selected} onSelect={setSelected} recommended={recommended} />
