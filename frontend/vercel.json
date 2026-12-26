@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://weather-aware-truck-routing-api-zeta.vercel.app/api/:path*"
+    }
+  ]
+}
